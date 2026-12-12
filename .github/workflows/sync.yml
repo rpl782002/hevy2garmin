@@ -2,7 +2,10 @@ name: Sync Workouts
 
 on:
   schedule:
-    - cron: '0 */2 * * *'
+    # Sync every six hours UTC. The first midnight of each month also renews the schedule.
+    - cron: '0 0 1 * *'
+    - cron: '0 0 2-31 * *'
+    - cron: '0 6,12,18 * * *'
   workflow_dispatch: {}
   repository_dispatch:
     types: [sync-trigger]
@@ -26,3 +29,15 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: hevy2garmin sync
+
+  keepalive:
+    if: github.event_name == 'schedule' && github.event.schedule == '0 0 1 * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Keep Sync Workouts enabled
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/sync.yml/enable"
